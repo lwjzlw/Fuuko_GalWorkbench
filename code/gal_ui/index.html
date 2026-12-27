@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Gal 工作台</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/actions.css">
+  <link rel="stylesheet" href="/reading.css">
+  <script src="/reading.js" defer></script>
+  <script src="/actions.js" defer></script>
+  <link rel="stylesheet" href="/live.css">
+  <link rel="stylesheet" href="/routes.css">
+  <script src="/routes.js" defer></script>
+  <script src="/live.js" defer></script>
+  <link rel="stylesheet" href="/folio.css">
+  <script src="/vndb.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="workspace">
+    <aside class="sidebar" aria-label="主导航">
+      <a class="brand" href="#library"><svg class="brand-symbol" viewBox="0 0 42 44" aria-hidden="true"><path fill="currentColor" d="M2 7Q12 5 20 11V39Q11 34 2 36ZM40 7Q30 5 22 11V39Q31 34 40 36Z"/><path fill="#c69252" d="M27 3h7v23l-3.5-4L27 26Z"/><path fill="none" stroke="var(--paper)" stroke-width="1.3" d="M6 14q5-1 10 2m-10 4q5-1 10 2m-10 4q5-1 10 2"/></svg><span>Gal 工作台<small>GAL WORKSPACE</small></span></a>
+
+      <nav class="main-nav"><a href="#library" data-nav="library"><span data-icon="library"></span>游戏库<span id="nav-game-count" class="nav-count">—</span></a><a href="#reading" data-nav="reading"><span data-icon="book"></span>读原文</a><a href="#maintenance" data-nav="maintenance"><span data-icon="folder"></span>找内容</a><a href="#protection" data-nav="protection"><span data-icon="shield"></span>资料保护</a><a href="#settings" data-nav="settings"><span data-icon="settings"></span>设置</a></nav>
+      <a id="resume-reading" class="hidden" href="#library"><span data-icon="book"></span><span>继续精读<strong id="resume-title"></strong></span></a>
+      <div class="sidebar-section"><div class="sidebar-label">最近游玩</div><div id="recent-games" class="recent-games"><span class="sidebar-muted">正在读取…</span></div></div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div id="breadcrumbs" class="breadcrumbs"></div>
+        <div class="game-switch-line hidden" id="work-switch">
+          <a href="#library" class="back-link" aria-label="返回游戏库" title="返回游戏库"><span data-icon="back"></span></a>
+          <label><select id="game-switch" aria-label="切换游戏"></select></label>
+        </div>
+        <nav class="game-tabs hidden" id="work-tabs" aria-label="当前游戏内容">
+          <a data-game-tab="info">概览</a><a data-game-tab="live">随玩阅读</a><a data-game-tab="routes">路线图</a><a data-game-tab="reading">日语精读</a>
+          <details class="folio-menu" id="other-tabs">
+            <summary><span id="other-title">更多</span></summary>
+            <div class="folio-pop"><a data-game-tab="tools">找内容</a><a data-game-tab="records">游玩记录页<span id="game-record-count" class="count"></span></a><a data-game-tab="activity">游玩时长</a></div>
+          </details>
+        </nav>
+        <div class="topbar-actions">
+          <span id="last-updated" class="muted small-text"></span>
+          <button id="focus-mode" class="button subtle hidden" type="button" aria-pressed="false" aria-label="专注模式"></button>
+          <details class="folio-menu" id="display-menu">
+            <summary aria-label="显示设置" title="外观与原文字号"><span aria-hidden="true">A<span>あ</span></span></summary>
+            <div class="folio-pop"><strong>阅读外观</strong><div class="appearance" role="group" aria-label="配色"><button data-paper="day">日间</button><button data-paper="night">夜间</button></div>
+            <strong>日文原文字号</strong><div class="appearance" role="group" aria-label="日文原文字号"><button data-scale="s">小</button><button data-scale="m">中</button><button data-scale="l">大</button></div></div>
+          </details>
+          <button id="jobs-toggle" class="button subtle" aria-label="后台任务"><span data-icon="activity"></span><span class="job-label">任务</span><span id="job-count" class="count">0</span></button>
+        </div>
+      </header>
+      <div id="global-error" class="notice error hidden" role="alert"></div>
+      <div id="initial-loading" class="initial-loading"><span class="spinner"></span><h2>加载游戏库</h2><p>正在读取本机游戏、设置和阅读记录…</p></div>
+      <section id="view-library" class="view hidden" aria-labelledby="library-title">
+        <div class="page-heading"><div><p class="eyebrow">GAME LIBRARY</p><h1 id="library-title">游戏库<span id="library-total" class="heading-count"></span></h1></div><div class="library-actions"><button id="complete-vn" class="button soft"><span data-icon="book"></span>VNDB 补全</button><button id="scan-games" class="button"><span data-icon="search"></span>查找新游戏<span id="scan-found" class="badge hidden"></span></button><button id="add-game" class="button primary"><span data-icon="plus"></span>登记游戏</button></div></div>
+        <div id="home-continue" class="hidden"></div>
+        <div id="library-stats" class="stats-grid"></div>
+        <p id="disk-note" class="notice hidden">游戏盘未接入或标记不符。仍可阅读已导入的文本，接回原盘后点刷新。</p>
+        <form id="bind-library" class="hidden">
+          <h2>你的游戏放在哪里？</h2>
+          <p>选择存放多部游戏的文件夹，与工作台目录分开。绑定后会在这里新建 .gal_library.json 用来识别游戏盘。</p>
+          <div><input id="bind-root" type="text" autocomplete="off" aria-label="游戏目录的完整路径" placeholder="粘贴文件夹的完整路径" required>
+            <button id="bind-submit" type="submit" class="button primary">绑定并查找游戏</button></div>
+          <p>只在本机查找。扫描后可以逐项勾选，游戏文件留在原处。</p>
+          <p id="bind-error" class="notice error hidden" role="alert"></p>
+        </form>
+        <div class="library-toolbar"><div class="search-field"><span data-icon="search"></span><input id="game-search" type="search" placeholder="搜索游戏、日文名、会社或 VNDB 编号" aria-label="搜索游戏"><kbd>Ctrl K</kbd></div><button id="toggle-filters" class="button" aria-expanded="false" aria-controls="library-filters"><span data-icon="filter"></span>筛选<span id="filter-count" class="count hidden"></span></button><select id="game-sort" aria-label="游戏排序"><option value="latest">最近游玩</option><option value="title">名称 A—Z</option><option value="score-desc">评分从高到低</option><option value="time-desc">游玩时长从长到短</option><option value="time-asc">游玩时长从短到长</option><option value="company">会社</option><option value="vn-rating">VNDB 评分优先</option><option value="vn-date">发售日期从新到旧</option><option value="vn-time">参考时长从短到长</option></select><div class="segmented" aria-label="显示方式"><button id="layout-cards" aria-label="卡片视图" aria-pressed="true"><span data-icon="grid"></span></button><button id="layout-list" aria-label="列表视图" aria-pressed="false"><span data-icon="list"></span></button></div></div>
+        <div id="library-filters" class="filter-panel hidden"><label>会社<select id="filter-company"><option value="">全部会社</option></select></label><label>引擎<select id="filter-engine"><option value="">全部引擎</option></select></label><label>游玩状态<select id="filter-status"><option value="">全部状态</option><option value="played">已游玩</option><option value="unplayed">尚未游玩</option><option value="launchable">可启动</option><option value="unavailable">目录不可用</option><option value="hidden">已隐藏</option></select></label><label>版本<select id="filter-edition"><option value="">折叠已有完整版的体验版</option><option value="all">显示所有版本</option><option value="trial">只看体验版</option><option value="folded">已折叠的体验版</option><option value="full">有体验版的完整版</option></select></label><label>VNDB<select id="filter-vn"><option value="">全部作品</option><option value="no-cover">待补封面</option><option value="cover">已有封面</option><option value="linked">已关联资料</option><option value="missing">未关联</option><option value="short">参考时长 10 小时内</option></select></label><label>评分<select id="filter-score"><option value="">全部评分</option><option value="unrated">尚未评分</option><option value="90">90 分及以上</option><option value="80">80 分及以上</option><option value="60">60 分及以上</option><option value="below60">低于 60 分</option></select></label><label>累计时长<select id="filter-time"><option value="">全部时长</option><option value="unplayed">尚未游玩</option><option value="under5">不到 5 小时</option><option value="5to20">5–20 小时</option><option value="over20">20 小时以上</option></select></label><label>最近游玩 · 起始<input id="filter-date-from" type="date"></label><label>结束<input id="filter-date-to" type="date"></label><label class="check-field filter-hidden"><input id="filter-hidden" type="checkbox">查看已隐藏游戏</label><button id="clear-filters" class="button text-button">清除筛选</button></div>
+        <div class="section-line"><span id="library-result" class="muted">正在读取游戏…</span><span class="small-text muted">点击标题查看详情</span></div>
+        <div id="game-grid" class="game-grid"></div><div class="pagination"><button id="games-prev" class="button small-button">上一页</button><span id="game-page-label"></span><button id="games-next" class="button small-button">下一页</button></div>
+      </section>
+      <section id="view-reading" class="view hidden" aria-label="读原文">
+        <div class="page-heading"><div><p class="eyebrow">READING</p><h1>读原文</h1><p>选择作品，接着读上次的场景，或从一段日文开始。</p></div></div>
+        <div class="search-field"><span data-icon="search"></span><input id="book-search" type="search" placeholder="查找作品或会社" aria-label="查找要读的作品"></div>
+        <div id="book-list"></div>
+      </section>
+      <section id="view-game" class="view hidden" aria-label="游戏详情">
+
+        <div id="game-heading" class="game-heading"></div>
+
+        <section id="game-info" class="game-subview"></section>
+        <section id="game-live" class="game-subview hidden" aria-label="随玩阅读"></section>
+        <section id="game-routes" class="game-subview hidden" aria-label="选项路线图"></section>
+        <section id="game-reading" class="game-subview hidden" aria-label="日语精读"></section>
+        <section id="game-records" class="game-subview hidden"><div id="record-directory"></div><div id="record-workspace" class="record-workspace hidden"><div class="record-toolbar"><button id="close-record-view" class="button small-button"><span data-icon="back"></span>记录目录</button><select id="record-switch" aria-label="切换当前游戏的阅读记录"></select><span id="record-status" class="muted small-text"></span><button id="retry-record" class="button small-button hidden">重试加载</button><button id="reload-record" class="button small-button">重新载入页面</button></div><div id="record-frame-host" class="record-frame-host"></div></div></section>
+        <section id="game-activity" class="game-subview hidden"></section>
+        <section id="game-tools" class="game-subview hidden"></section>
+      </section>
+      <section id="view-protection" class="view hidden" aria-labelledby="protection-title">
+        <div class="page-heading"><div><p class="eyebrow">LOCAL DATA</p><h1 id="protection-title">资料保护</h1></div><button id="open-data" class="button"><span data-icon="folder"></span>打开资料目录</button></div>
+        <div class="safe-actions">
+          <article><span data-icon="save"></span><h2>备份阅读资料</h2>
+            <p>将游戏库、设置、阅读页登记和精读数据库保存到程序同级的 GalWorkbench-Backups 目录。包含原文、译文、剧情记忆和历次修订。</p>
+            <button id="backup-data" class="button primary">新建本地备份</button><small></small>
+            <button id="backup-report" class="button text-button hidden">查看备份清单</button><small>不复制游戏程序、补丁或游戏存档</small>
+          </article>
+          <article><span data-icon="shield"></span><h2>Defender 保护记录</h2>
+            <p>从这台电脑的 Windows 事件日志查找 Gal 相关记录。不会打开文件、还原隔离项或修改防护设置。</p>
+            <button id="protection-check" class="button">查看保护记录</button><small>仅读取本机日志，不上传样本</small>
+          </article>
+        </div>
+        <div class="section-heading"><h2 id="protection-summary" aria-live="polite">历史处置</h2></div>
+        <p id="protection-note" class="muted">点击上方“查看保护记录”查询。记录中的路径可能已失效。</p>
+        <div id="protection-items"></div>
+      </section>
+      <section id="view-maintenance" class="view hidden"><div class="page-heading"><div><p class="eyebrow">EXPLORE</p><h1>找内容</h1><p>先选作品，再选择你要找的内容。</p></div></div><div class="resource-toolbar"><label>查找作品<input type="search" id="goal-search" placeholder="输入标题、别名或会社"></label><label>当前作品<select id="global-tool-game"><option value="">选择目标游戏</option></select></label></div><div id="global-goals"></div><details class="advanced-tools"><summary>高级工具与维护</summary><div class="resource-toolbar"><label>工具分类<select id="global-tool-category"><option value="all">全部分类</option><option value="library">库维护</option><option value="overview">目录与引擎</option><option value="image">图像资源</option><option value="script">脚本与文本</option><option value="save">存档观察</option></select></label><label>查找工具<input id="tool-query" type="search" placeholder="例如 XP3、G00、存档"></label></div><div id="maintenance-tools"></div><div class="section-heading"><h2>任务记录</h2><span class="muted small-text">操作在后台运行，可继续使用工作台</span></div><div id="maintenance-jobs"></div></details></section>
+      <section id="view-settings" class="view hidden"><div class="page-heading"><div><p class="eyebrow">SETTINGS</p><h1>设置</h1><p>沿用本机配置。修改后保存，下次启动与扫描会使用新设置。</p></div><span id="settings-dirty" class="badge warm hidden">有未保存的修改</span></div><div class="service-summary"><span id="service-dot" class="status-dot"></span><span id="service-state" role="status">连接本机工作台</span><span id="service-version"></span><button id="refresh-state" class="icon-button" aria-label="刷新工作台"><span data-icon="refresh"></span></button></div><form id="settings-form" class="settings-form"><div class="settings-block"><div><h2>游戏位置</h2><p>每行一个目录，支持现有相对路径。</p></div><div class="form-fields"><label>扫描根目录<textarea name="game_roots" rows="3" spellcheck="false"></textarea></label><label class="check-field"><input name="include_profile_dirs" type="checkbox">扫描用户配置目录中的存档</label><label class="check-field"><input name="auto_match_external_saves" type="checkbox">自动匹配游戏目录外的存档</label></div></div><div class="settings-block"><div><h2>转区与翻译器</h2><p>按游戏选择是否启用。路径保留原样。</p></div><div class="form-fields"><label>选择已安装的转区配置<select id="locale-profile"><option value="">保留当前配置</option></select></label><label>Locale Emulator 程序<input name="leproc_path" spellcheck="false"></label><label>LE 配置文件<input name="le_config_path" spellcheck="false"></label><div class="form-grid"><label>转区配置名称<input name="profile_name"></label><label>配置 GUID<input name="profile_guid" spellcheck="false"></label></div><label>转区参数 · 每行一个<textarea name="le_arguments" rows="2" spellcheck="false"></textarea></label><label>翻译器程序<input name="translator_path" spellcheck="false"></label></div></div><div class="settings-block"><div><h2>记录与扫描</h2><p>配置默认日期范围和展示数量。</p></div><div class="form-grid"><label>日期扫描范围 · 天<input name="range_days" type="number" min="0" step="1"></label><label>扫描结果数量<input name="scan_top" type="number" min="1" step="1"></label><label>每项样本数量<input name="samples" type="number" min="1" step="1"></label><label>最近记录数量<input name="latest_count" type="number" min="1" step="1"></label></div></div><div id="settings-error" class="form-error hidden" role="alert"></div><div class="settings-save"><span class="muted small-text">保存不会移动游戏或删除记录。</span><button type="submit" class="button primary">保存设置</button></div></form><div class="section-heading"><h2>已接入的阅读页</h2><span class="muted small-text">阅读页按关联游戏显示</span></div><div id="settings-records"></div><div class="section-heading"><h2>硬盘与后台</h2></div><section class="panel" aria-label="准备拔出硬盘"><div class="panel-heading"><h2>准备拔出硬盘</h2></div><p class="note-content">停止工作台和阅读后台，释放本机游戏目录；随后使用 Windows 安全弹出。</p><div class="panel-actions"><button id="prepare-eject" class="button" type="button"><span data-icon="save"></span>准备拔出硬盘</button></div><p id="prepare-eject-status" class="note-content hidden" style="margin-top:16px" role="status" aria-live="polite"></p></section></section>
+    </main>
+  </div>
+  <aside id="jobs-panel" class="jobs-panel hidden" aria-label="后台任务"><div class="jobs-header"><h2>后台任务</h2><button id="close-jobs" class="icon-button" aria-label="关闭任务面板"><span data-icon="close"></span></button></div><div id="jobs-list"></div></aside>
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+  <dialog id="editor-dialog" class="modal editor-modal"><form id="editor-form"><div class="modal-header"><div><p class="eyebrow">GAME DETAILS</p><h2 id="editor-title">编辑游戏</h2></div><button type="button" class="icon-button" data-close="editor-dialog" aria-label="关闭编辑"><span data-icon="close"></span></button></div><div class="modal-body"><div class="form-section-title">名称与记录</div><div class="form-grid"><div class="display-name-field span-two"><div class="display-name-label"><label for="edit-display-name">显示名</label><button id="display-name-reset" type="button" class="button text-button small-button">恢复自动名称</button></div><input id="edit-display-name" name="display_name" placeholder="留空使用自动名称"><small>留空时优先采用已核对的作品名。原登记名和别名仍可搜索。</small></div><label>原登记名<input name="title" required></label><label>会社<input name="company"></label><label>评分 · 0–100<input name="score" type="number" min="0" max="100" step="0.1" placeholder="尚未评分"></label><label>累计游玩时长 · 小时<input name="play_hours" type="number" min="0" step="0.01"><small>手动修正累计时长；既有启动记录仍保留。</small></label><label>引擎<input name="engine" list="engine-options"><datalist id="engine-options"><option value="Tactics"><option value="SiglusEngine"><option value="KiriKiri"><option value="RealLive"><option value="Kinetic"></datalist></label><label>别名<textarea name="aliases" rows="2"></textarea><small>每行一个，仅用于搜索。</small></label><label class="span-two">游玩笔记<textarea name="notes" rows="3"></textarea></label></div><div class="form-section-title">启动与辅助</div><div class="form-grid"><label class="span-two">启动程序<input name="launch_exe" list="exe-options" spellcheck="false"><datalist id="exe-options"></datalist><small>选择已识别的程序，或填写完整路径；文件名也可直接填写。</small></label><label>启动方式<select name="launch_method"><option value="direct">直接启动</option><option value="locale_emulator">Locale Emulator 转区</option></select></label><div class="form-fields"><label class="check-field"><input name="open_guide_on_launch" type="checkbox">启动时打开攻略</label><label class="check-field"><input name="launch_translator_on_launch" type="checkbox">启动时打开翻译器</label></div><label class="span-two">攻略地址 / 文件 / 备注<textarea name="guide_note" rows="2" spellcheck="false"></textarea></label><label class="span-two">存档位置 · 每行一个<textarea name="save_locations" rows="3" spellcheck="false"></textarea><small>未确认的位置可在行首加 ?；不修改存档内容。</small></label><label class="span-two">资源分析备注<textarea name="analysis_notes" rows="2"></textarea></label></div><div id="editor-error" class="form-error hidden" role="alert"></div></div><div class="modal-footer"><span class="muted small-text">只保存已修改的字段。</span><div><button type="button" class="button" data-close="editor-dialog">取消</button><button type="submit" class="button primary">保存修改</button></div></div></form></dialog>
+  <dialog id="action-dialog" class="modal compact-modal"><div class="modal-header"><h2 id="action-title"></h2><button id="action-close" class="icon-button" aria-label="关闭"><span data-icon="close"></span></button></div><div id="action-body" class="modal-body"></div><div id="action-error" class="form-error hidden" role="alert"></div><div class="modal-footer"><span></span><div><button id="action-cancel" class="button">取消</button><button id="action-confirm" class="button primary">确定</button></div></div></dialog>
+  <dialog id="register-dialog" class="modal compact-modal"><form id="register-form"><div class="modal-header"><h2 id="register-title">登记游戏</h2><button type="button" class="icon-button" data-close="register-dialog" aria-label="关闭"><span data-icon="close"></span></button></div><div id="register-fields" class="modal-body form-fields"></div><div id="register-error" class="form-error hidden" role="alert"></div><div class="modal-footer"><span></span><div><button type="button" class="button" data-close="register-dialog">取消</button><button type="submit" class="button primary">保存</button></div></div></form></dialog>
+  <dialog id="scan-dialog" class="modal scan-modal"><div class="modal-header"><h2>查找新游戏</h2><button type="button" class="icon-button" data-close="scan-dialog" aria-label="关闭扫描"><span data-icon="close"></span></button></div><div class="modal-body"><p class="confirm-copy">自动查找 Gal 目录中的游戏，跳过工具、资源、存档和已登记的游戏。勾选后加入游戏库。</p><p id="scan-status" role="status" aria-live="polite"></p><div id="scan-results"></div><div id="scan-error" class="form-error hidden" role="alert"></div></div><div class="modal-footer"><span id="scan-selection" class="muted small-text"></span><div><button type="button" id="scan-retry" class="button">重新扫描</button><button type="button" id="scan-import" class="button primary" disabled>加入所选游戏</button></div></div></dialog>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "gal",
+  "name": "Gal 工作台",
+  "version": "0.7.0",
+  "requires": {"host_api": 1},
+  "repository": "https://github.com/lwjzlw/Fuuko_GalWorkbench",
+  "category": "本机工作台",
+  "order": 20,
+  "accent": "#4a6fa5",
+  "description": "管理游戏库、启动与计时、存档和资源分析，按路线阅读日文、查看注释与译文。",
+  "icon": "code/gal_ui/app.ico",
+  "launch": {
+    "command": ["{pythonw}", "-B", "-X", "utf8", "code/gal_app.py", "serve"],
+    "cwd": "."
+  },
+  "url": {"runtime": "resources/desktop/runtime.json"},
+  "health": {"type": "runtime", "path": "resources/desktop/runtime.json"},
+  "open": ["tab", "window"],
+  "stop": {
+    "type": "wbkit",
+    "allow_force": false,
+    "confirm": "结束 Gal 工作台服务。仍有游戏计时或任务时，请先等它们结束。"
+  }
+}
