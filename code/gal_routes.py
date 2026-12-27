@@ -291,6 +291,18 @@ def _read(db, known):
     return _map(_nodes(db) if version else {}, version, head, current)
 
 
+def _auto_cursor(db, head):
+    """An edit or correction changes data, not who selected the current path."""
+    while head:
+        row = db.execute("SELECT action,prior FROM route_history WHERE version=?", (head,)).fetchone()
+        if not row or row[1] >= head:
+            return False
+        if row[0] not in ("edit", "correct_choice", "auto_background"):
+            return row[0] == "auto_add"
+        head = row[1]
+    return False
+
+
 def _write(db, p, entries=None, *, automatic=None):
     for statement in _SCHEMA:
         db.execute(statement)
@@ -345,9 +357,12 @@ def _write(db, p, entries=None, *, automatic=None):
                 # never move a user's manual selection to another branch.
                 if old_current:
                     previous = nodes[old_current["id"]]
-                    owner = db.execute("SELECT action FROM route_history WHERE version=?", (prior,)).fetchone()
-                    if (previous.get("origin") != "auto" or not owner or owner[0] != "auto_add"
-                            or not revisit and previous["id"] != after[-1]["parent"]):
+                    # A visual selection can be real even when there is no
+                    # unique old location. Follow it as a separate path
+                    # without inventing a connection to the previous one.
+                    independent = automatic.get("method") == "visual" and after[-1]["parent"] is None
+                    if (previous.get("origin") != "auto" or not _auto_cursor(db, prior)
+                            or not (revisit or independent or previous["id"] == after[-1]["parent"])):
                         current = old_current
                         action = "auto_background"
         else:

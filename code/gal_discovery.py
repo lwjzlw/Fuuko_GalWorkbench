@@ -51,6 +51,7 @@ HELPER_NAMES = {
 }
 MARKER_NAMES = {
     "gameexe.dat", "gameexe.ini", "scene.pck", "seen.txt", "startup.tjs",
+    "scenario.arc", "fastdata.arc", "stream.arc", "data1.arc",
     "unityplayer.dll", "bgi.gdb", "bgi.hvl", "package.json",
 }
 

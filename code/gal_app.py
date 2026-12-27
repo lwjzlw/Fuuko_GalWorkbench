@@ -19,7 +19,7 @@ import urllib.request
 import gal_embedding
 
 APP = 'gal-workbench'
-VERSION = '0.7.0'
+VERSION = '0.7.1'
 RUNTIME = Path(__file__).resolve().parents[1] / 'resources/desktop/runtime.json'
 
 

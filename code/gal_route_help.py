@@ -2,6 +2,8 @@
 from contextlib import closing,contextmanager
 import base64
 import json
+import hashlib
+import re
 import secrets
 import sqlite3
 from pathlib import Path
@@ -108,8 +110,17 @@ def _decode(raw):
         if '\0' not in s:return s
     raise ValueError('无法识别文字编码，请选择已展开的明文 KS。')
 
+def safe_slug(value: str) -> str:
+    text = value.strip().replace("\\", "/")
+    text = re.sub(r"[<>:\"/\\|?*\x00-\x1f]+", "_", text)
+    text = re.sub(r"\s+", " ", text).strip(" ._")
+    if not text:
+        text = "game"
+    digest = hashlib.sha1(value.encode("utf-8", errors="ignore")).hexdigest()[:8]
+    return f"{text[:64]}_{digest}"
+
+
 def _extracted(service,entry):
-    from kirikiri_workbench import safe_slug
     from reading_sources import _local
     title=entry.get('display_name') or entry.get('title')
     if not title:return []

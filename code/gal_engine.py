@@ -87,6 +87,8 @@ def _engines(files):
     exhibit = [k for k in kinds["exe"] if re.fullmatch(r"exhibit(?:[_-].+)?\.exe", k)]
     if exhibit:
         add("ExHIBIT", exhibit[:1] + kinds["rld"][:1])
+    add("Majiro", ["scenario.arc", "fastdata.arc", "stream.arc", "data1.arc"],
+        "可用随玩阅读跟读原文。读档时请等确认框显示完整。")
     add("BGI/Ethornell", ["bgi.gdb"] if "bgi.gdb" in names else ["sysprg.arc", "sysgrp.arc", "bgi.hvl"])
     add("CatSystem2", ["kcs.int", "fes.int", "config.int"])
     add("YU-RIS", kinds["ypf"][:1] or ["yscfg.dat", "yssfs.dat"])

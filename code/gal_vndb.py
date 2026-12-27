@@ -59,7 +59,7 @@ class _Site:
             self.connection = None
 
     def request(self, path, mime, limit, body=None):
-        headers = {"User-Agent": "GalWorkbench/0.7.0", "Accept": mime, "Accept-Encoding": "identity"}
+        headers = {"User-Agent": "GalWorkbench/0.7.1", "Accept": mime, "Accept-Encoding": "identity"}
         if body is not None:
             headers["Content-Type"] = "application/json"
         with self.lock:

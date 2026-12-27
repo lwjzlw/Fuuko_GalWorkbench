@@ -118,6 +118,10 @@ class Detector:
         load=()
         if self.watch_choices and (center or box!=DEFAULT):
             load=gal_visual.load_dialog(lines,box[0]*image.width//100,box[1]*image.height//100,*image.size)
+            if not load and self.chinese:
+                load=gal_visual.stacked_load(lines,part,self.read,box[0]*image.width//100,box[1]*image.height//100)
+            elif not load:
+                load=gal_visual.contrast_load(lines,part,self.read,box[0]*image.width//100,box[1]*image.height//100,*image.size)
             if load:self.load_rects=load
         blocked=bool(load) or gal_visual.system_screen(lines)
         self.blocked |= blocked
@@ -135,6 +139,7 @@ class Detector:
             language=_KANJI if self.chinese else _KANA
             clean=[r for r in reading_order(lines) if language.search(r['text'])]
             if (len(clean)>3 or not clean or len(language.findall(pair[1]))<3
+                    or len(clean)>1 and len(set(r["text"] for r in clean))==1
                     or not any(.26 < (r['x']+r['w']/2)/part.width < .74 for r in clean)
                     or len(pair[1])<6):
                 pair=None
@@ -264,6 +269,9 @@ class Follow:
     def loop(self):
         import gal_ocr, gal_choices, gal_visual
         reset=-1
+        # A load click may take several observations to prove. Keep only the
+        # frames since the dialog disappeared, not a decision made on the old book.
+        pending=[]
         wait=.05
         while not self.stop.wait(wait):
             wait=.37
@@ -272,6 +280,7 @@ class Follow:
                     continue
                 if reset!=self.generation:
                     reset=self.generation
+                    pending.clear()
                     window=None
                     enabled_routes=self.manager.routes_enabled(self.game)
                     chinese=self.manager.language(self.game)=='zh'
@@ -311,6 +320,7 @@ class Follow:
                         for offset in range(len(fresh)+1):
                             if offset==0 and (fresh or native_choices):
                                 self.menu.cancel()
+                                pending.clear()
                                 self.flush()
                             for number,proposal in enumerate(native_choices):
                                 if proposal['offset']==offset:
@@ -337,11 +347,15 @@ class Follow:
                 image=window.frame()
                 if image is None:
                     self.menu.cancel()
+                    pending.clear()
+                    tracker.feed(None,time.monotonic())
                     self.message='等待游戏窗口，请保持游戏打开并取消最小化。'
                     wait=.65
                     continue
                 if image.resize((48,24)).convert('L').getextrema()[1]<9:
                     self.menu.cancel()
+                    pending.clear()
+                    tracker.feed(None,time.monotonic())
                     self.message='暂时读不到游戏画面，若一直黑屏请改用窗口模式。'
                     wait=.65
                     continue
@@ -351,24 +365,47 @@ class Follow:
                 # it nor selecting No can trigger a new reading session.
                 answers=['yes','no'] if detector.load_rects else []
                 prompt=dialogs.feed(answers,time.monotonic())
-                value=tracker.feed(pair,time.monotonic())
+                observed_at=time.monotonic()
                 with self.manager.lock:
                     if self.stop.is_set() or reset!=self.generation:
                         continue
                     if not detector.options and choices.empty>=2:
                         self.split_menu=self.last_menu=None
                     observing_load=self.menu.watching(gal_visual.LOAD_KEY)
+                    # A dialog that reappears breaks the tentative sequence.
+                    # Do not replay captions from behind it into either book.
+                    if detector.blocked:
+                        pending.clear()
                     selected=self.menu.check(window,image,answers if observing_load else detector.options,
-                                              detector.blocked and not (observing_load and answers))
+                                              detector.blocked and not (observing_load and answers),
+                                              load_rects=detector.load_rects)
                     if selected:
+                        previous=self.id
                         self.confirm(*selected)
+                        if previous!=self.id:
+                            tracker=Stable()
+                    elif observing_load and not answers and self.menu.watching(gal_visual.LOAD_KEY):
+                        # Evidence.frame limits a live click to 2.6 seconds.
+                        pending.append((pair,observed_at))
+                        if suggestion:
+                            choices.last=()  # allow a still-visible menu to be proposed again
+                        continue
+                # Fuzzy comparison can be expensive. Replay at capture times
+                # outside the manager lock, then fence any concurrent changes.
+                pending.append((pair,observed_at))
+                values=[v for sample,when in pending if (v:=tracker.feed(sample,when))]
+                pending.clear()
+                with self.manager.lock:
+                    if self.stop.is_set() or reset!=self.generation:
+                        continue
                     if prompt:
                         self.menu.arm(window,gal_visual.LOAD_KEY,prompt,detector.load_rects,image,
                                       lambda generation=reset: not self.stop.is_set() and generation==self.generation)
                     if detector.blocked and self.rewind:
                         self.rewind.discard()
-                    if value:
-                        self.observe_text(value)
+                    if values:
+                        for value in values:
+                            self.observe_text(value)
                         self.message='正在跟随游戏，原文保存在本机。'
                     elif self.book is None and self.last and same_caption(pair,self.last):
                         self.message='等待下一句，上一条路线的文字不会带过来。'
@@ -386,6 +423,7 @@ class Follow:
                                       lambda generation=reset: not self.stop.is_set() and generation==self.generation)
             except Exception as exc:
                 self.menu.cancel()
+                pending.clear()
                 # Diagnostic messages never contain pixels or recognized dialogue.
                 self.message=(str(exc) if isinstance(exc,RuntimeError) and len(str(exc))<90 else
                               '暂时无法识别或保存，正在重试。')

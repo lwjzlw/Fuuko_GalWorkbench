@@ -18,6 +18,7 @@ def _api():
     g = c.WinDLL("gdi32", use_last_error=True)
     ptr = c.c_void_p
     u.GetWindowThreadProcessId.argtypes = (w.HWND, c.POINTER(w.DWORD))
+    u.GetClassNameW.argtypes = w.HWND, w.LPWSTR, c.c_int
     u.GetClientRect.argtypes = (w.HWND, c.POINTER(w.RECT))
     u.IsWindowVisible.argtypes = u.IsIconic.argtypes = (w.HWND,)
     u.GetWindow.argtypes, u.GetWindow.restype = (w.HWND, w.UINT), w.HWND
@@ -43,6 +44,22 @@ def _owner(u, hwnd):
     return int(pid.value)
 
 
+def _game_client(u, hwnd, pid):
+    owner = u.GetWindow(hwnd, 4)  # GW_OWNER
+    if not owner:
+        return True
+    # KiriKiri's VCL shell owns the actual render window. Restrict the
+    # exception to this same-process pair, never to arbitrary pop-ups.
+    if _owner(u, owner) != pid:
+        return False
+    rect = w.RECT()
+    if not u.GetClientRect(owner, c.byref(rect)) or rect.right or rect.bottom:
+        return False
+    buf = c.create_unicode_buffer(128)
+    return bool(u.GetClassNameW(owner, buf, len(buf)) and buf.value == 'TApplication'
+                and u.GetClassNameW(hwnd, buf, len(buf)) and buf.value == 'TTVPWindowForm')
+
+
 def _window(u, pid):
     candidates = []
     @c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
@@ -50,7 +67,7 @@ def _window(u, pid):
         if not u.IsWindowVisible(hwnd) or u.IsIconic(hwnd) or _owner(u, hwnd) != pid:
             return True
         rect = w.RECT()
-        if not u.GetClientRect(hwnd, c.byref(rect)) or u.GetWindow(hwnd, 4):
+        if not u.GetClientRect(hwnd, c.byref(rect)) or not _game_client(u, hwnd, pid):
             return True
         width, height = rect.right, rect.bottom
         if width >= 360 and height >= 200 and width*height <= 16_777_216:

@@ -1,4 +1,4 @@
-"""Read a Japanese NVL page that grows downward on a black background."""
+"""Read Japanese NVL pages on black or dimmed scene backgrounds."""
 from __future__ import annotations
 
 from hashlib import blake2b
@@ -55,13 +55,29 @@ class Reader:
         w, h = image.size
         thumb = image.resize((160, 120), Image.Resampling.NEAREST).convert("L")
         histogram = thumb.histogram()
-        if sum(histogram[:32]) < 160*120*.69 or sum(histogram[155:]) < 18:
+        scenic = sum(histogram[:32]) < 160*120*.69
+        if sum(histogram[155:]) < 18 or (scenic and sum(histogram[226:]) > 160*120*.07):
             self.active = False
             self._frame = self._pair = None
             self._page = ""
             return None
         gray = image.convert("L")
-        ink = gray.point(lambda x: 255 if x >= 160 else 0).getbbox()
+        limit = 226 if scenic else 160
+        mask = gray.point(lambda x: 255 if x >= limit else 0)
+        ink = mask.getbbox()
+        if scenic and ink:
+            # A dimmed illustration with bright top-aligned text. Reject
+            # highlights, HUDs and bottom-only captions before running OCR.
+            x,y,right,bottom=ink
+            if not (.012*w < x < .22*w and .01*h < y < .14*h and
+                    right-x > .18*w and bottom < .97*h and bottom-y >= .018*h):
+                ink = None
+            else:
+                rows=bytes(mask.getprojection()[1])[y:bottom]
+                if max(map(len,rows.split(b"\0"))) > .088*h:
+                    ink = None
+                # Keep antialiased dots and voicing marks in the OCR input.
+                image = gray.point(lambda v: min(255,max(0,(v-128)*2))).convert('RGB')
         if not ink or not (ink[1] < .17*h or .31*h <= ink[1] and ink[3] < .65*h):
             self.active = False
             self._frame = self._pair = None

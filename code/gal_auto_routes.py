@@ -127,7 +127,7 @@ _LINKS = """CREATE TABLE IF NOT EXISTS route_evidence(
     journal_key TEXT PRIMARY KEY, candidate TEXT UNIQUE NOT NULL, closed INTEGER NOT NULL DEFAULT 0)"""
 
 
-def _find(db, sid, options, line, proof):
+def _find(db, sid, options, line, proof, *, fresh_display=False):
     if proof:
         match = db.execute("""SELECT q.suggested,q.ignored,e.closed FROM route_evidence e
                               JOIN seen_choices q ON q.key=e.candidate WHERE e.journal_key=?""",
@@ -160,6 +160,13 @@ def _find(db, sid, options, line, proof):
             echoed = (recent[2] and old["origin"] != "visual" and old["index"] is not None and line is not None
                       and line == (old["line"] or 0) + 1)
             if line == old["line"] or echoed:
+                # A new stable display after a completed visual selection
+                # can have the same choices with no intervening dialogue.
+                # Keep late proofs, user dismissals and undone events closed.
+                if (fresh_display and not proof and old["origin"] == "visual" and recent[3]
+                        and not recent[1] and gal_routes._exists(db, "route_nodes")
+                        and _captured_node(db, old["key"])):
+                    return None, False
                 return old, bool(recent[1] or recent[3] or old.get("handled"))
     return None, False
 
@@ -208,7 +215,7 @@ def _match_load(db, nodes, item, proof):
     for label, test in clues:
         ids = {n["id"] for n, event in possible if test(event)}
         if not ids:
-            if label == "旧选项记录":
+            if label in ("旧选项记录", "读档原文位置"):
                 return None, None
             continue
         match = ids if match is None else match & ids
@@ -229,10 +236,17 @@ def _match_load(db, nodes, item, proof):
 def _previous(db, nodes, item, proof):
     last = None
     if not proof.previous and item["origin"] == "visual":
-        row = db.execute("""SELECT key FROM seen_choices WHERE session=? AND rowid <
+        row = db.execute("""SELECT key,suggested FROM seen_choices WHERE session=? AND rowid <
                         (SELECT rowid FROM seen_choices WHERE key=?) ORDER BY rowid DESC LIMIT 1""",
                          (item["session_id"], item["key"])).fetchone()
-        last = row and row[0]
+        if row:
+            prior = json.loads(row[1])
+            if (prior["origin"] == "visual" and prior["line"] == item["line"]
+                    and gal_impact.key(prior["options"]) == gal_impact.key(item["options"])):
+                # Different picks on the same screen could be a fast reload
+                # or a repeated prompt. Do not assume one follows the other.
+                return None, None
+            last = row[0]
     if proof.previous or last:
         for n in nodes.values():
             if n.get("origin") != "auto":
@@ -288,7 +302,7 @@ def capture(service, game, sid, options, index, origin, anchor, proof=None):
     with Book(helper._base(service), game).transaction(True) as db:
         db.execute(helper._QUEUE)
         db.execute(_LINKS)
-        item, stop = _find(db, sid, options, anchor.get("line"), proof)
+        item, stop = _find(db, sid, options, anchor.get("line"), proof, fresh_display=origin == "ocr")
         if stop and item is None:
             return None
         if item is not None and (stop or item["session_id"] != sid):
@@ -319,15 +333,19 @@ def capture(service, game, sid, options, index, origin, anchor, proof=None):
         return item["key"]
 
 
+def _captured_node(db, key):
+    return db.execute("""SELECT data FROM route_nodes WHERE json_extract(data,'$.source_key')=?
+                         OR EXISTS(SELECT 1 FROM json_each(data,'$.replays')
+                                   WHERE json_extract(value,'$.source_key')=?) LIMIT 1""", (key, key)).fetchone()
+
+
 def notice(service, game, sid, key):
     """A short, current-session receipt. Do not expose a previous playthrough."""
     import gal_route_help as helper
     with helper._read(service, game) as db:
         if not helper._has(db, "route_nodes"):
             return None
-        row = db.execute("""SELECT data FROM route_nodes WHERE json_extract(data,'$.source_key')=?
-                          OR EXISTS(SELECT 1 FROM json_each(data,'$.replays')
-                                    WHERE json_extract(value,'$.source_key')=?) LIMIT 1""", (key, key)).fetchone()
+        row = _captured_node(db, key)
         if row:
             node = json.loads(row[0])
             for event in gal_routes._events(node):

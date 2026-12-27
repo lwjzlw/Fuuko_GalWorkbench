@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "gal",
   "name": "Gal 工作台",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "requires": {"host_api": 1},
   "repository": "https://github.com/lwjzlw/Fuuko_GalWorkbench",
   "category": "本机工作台",
